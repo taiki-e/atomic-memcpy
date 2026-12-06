@@ -12,63 +12,29 @@ on:
     - cron: '0 2 * * 5'
   workflow_dispatch:
 
-env:
-  CARGO_INCREMENTAL: 0
-  CARGO_NET_GIT_FETCH_WITH_CLI: true
-  CARGO_NET_RETRY: 10
-  CARGO_TERM_COLOR: always
-  RUST_BACKTRACE: 1
-  RUST_TEST_THREADS: 1
-  RUSTDOCFLAGS: -D warnings
-  RUSTFLAGS: -D warnings
-  RUSTUP_MAX_RETRIES: 10
-
-defaults:
-  run:
-    shell: bash --noprofile --norc -CeEuxo pipefail {0}
-
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 jobs:
   tidy:
-    uses: taiki-e/github-actions/.github/workflows/tidy.yml@f66b66bb9fba80142eafd2a50d775209dda0daaa # 2026.12.4
+    uses: taiki-e/github-actions/.github/workflows/tidy.yml@d60460d9e528f301ee0294c6eb37f00be9cca176 # 2026.12.6
     permissions:
       security-events: write # for github/codeql-action/*
     with:
       implicit_provenance_casts: false # we cast ptr to int to align check (is_aligned requires Rust 1.79, addr requires Rust 1.84)
   test:
     needs: tidy
-    uses: taiki-e/github-actions/.github/workflows/rust-test.yml@f66b66bb9fba80142eafd2a50d775209dda0daaa # 2026.12.4
+    uses: taiki-e/github-actions/.github/workflows/rust-test.yml@d60460d9e528f301ee0294c6eb37f00be9cca176 # 2026.12.6
     permissions:
       security-events: write # for github/codeql-action/*
     with:
       target: x86_64-unknown-linux-gnu,aarch64-apple-darwin,x86_64-pc-windows-msvc,aarch64-unknown-linux-gnu,armv5te-unknown-linux-gnueabi,i686-unknown-linux-gnu,s390x-unknown-linux-gnu
       test-fat-lto: true
+      no-std-target: msp430-none-elf,avr-none,thumbv6m-none-eabi,riscv32i-unknown-none-elf,thumbv7m-none-eabi,riscv32imac-unknown-none-elf,riscv32imc-esp-espidf,x86_64-unknown-none
+      no-std-additional-crates: tests/no-std
       miri-all-features: false
       sanitizer: true
       sanitizer-features: ''
       valgrind: true
       valgrind-features: ''
-
-  build:
-    needs: tidy
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - rust: stable
-          - rust: beta
-          - rust: nightly
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: taiki-e/checkout-action@7d1e50e93dc4fb3bba58f85018fadf77898aee8b # v1.4.2
-      - uses: taiki-e/install-action@ab49d3c64680143e184118bed66a46419fc15519 # v2.90.5
-        with:
-          tool: rust@${{ matrix.rust }},cargo-hack
-          fallback: none
-      - run: tools/build.sh
-        env:
-          ALL_TARGETS_MUST_BE_AVAILABLE: ${{ matrix.rust == 'nightly' || '' }}
